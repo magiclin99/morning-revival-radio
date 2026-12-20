@@ -1,11 +1,11 @@
 ---
 name: weekly-outline
-description: 每週一雲端排程無人看管執行：抓晨興聖言網頁最新一週，若還沒做過就用 /meeting-to-md 和 /outline-page 做成綱要網頁、開 PR，最後發 Slack 通知到 #claude。使用者執行 /weekly-outline，或排程 prompt 要求「做本週綱要」時使用。
+description: 每週一雲端排程無人看管執行：抓晨興聖言網頁最新一週，若還沒做過就用 /meeting-to-md 和 /outline-page 做成綱要網頁、開 PR 並自動合併上線，最後發 Slack 通知到 #claude。使用者執行 /weekly-outline，或排程 prompt 要求「做本週綱要」時使用。
 ---
 
 # 每週綱要（無人看管）
 
-這個 skill 在雲端排程裏跑，**沒有人可以回答問題**。凡是原本要問使用者的地方，照下面的「預設決定」處理，並把判斷寫進 PR 描述，讓使用者事後審。
+這個 skill 在雲端排程裏跑，**沒有人可以回答問題**。凡是原本要問使用者的地方，照下面的「預設決定」處理，並把判斷寫進 PR 描述。驗證通過就自動合併上線，使用者事後看 PR 描述和 Slack 審；有疑點要改，再開一個修正 PR。
 
 來源網址：`https://churchintamsui.wixsite.com/index/morning-revival`
 
@@ -95,7 +95,7 @@ python3 -c "import json; json.load(open('public/outlines/index.json'))"
 
 build.py 的輸出（綱要條數、天數、卡片清單）要記下來放進 PR。
 
-### 7. 開 PR
+### 7. 開 PR 並合併
 
 - 分支：`claude/outline-<代號>-w<N>`
 - 只 commit `public/outlines/` 底下的檔案。
@@ -106,7 +106,25 @@ build.py 的輸出（綱要條數、天數、卡片清單）要記下來放進 P
   - 新特會的話：「新特會，代號為自動判斷（請確認）」一段（見步驟 2a）
   - 「請確認」：所有出處判讀疑點、原文錯字
   - 結尾只放 `🤖 Generated with [Claude Code](https://claude.com/claude-code)`，**不要附 session 連結**。
-- **不要自己合併。** 使用者審過後合併，合併會自動觸發部署（`daily-update.yml` 的 push 觸發），幾分鐘後上線。
+- 開好 PR 後**自動合併**（使用者 2026-12 決定改成自動上線）：
+
+  ```bash
+  # 剛開的 PR mergeable 可能還是 null，等幾秒再查
+  for i in 1 2 3 4 5; do
+    m=$(gh api repos/magiclin99/morning-revival-radio/pulls/<PR號碼> --jq .mergeable)
+    [ "$m" != "null" ] && break; sleep 5
+  done
+  gh api -X PUT repos/magiclin99/morning-revival-radio/pulls/<PR號碼>/merge -f merge_method=merge
+  ```
+
+  - 用 `merge_method=merge`，跟以前手動合併的 merge commit 一致。
+  - 回應要有 `"merged": true`。合併會自動觸發部署（`daily-update.yml` 的 push 觸發），幾分鐘後上線。
+  - 合併後把本機的 main 也拉到最新，再刪掉遠端分支：`gh api -X DELETE repos/magiclin99/morning-revival-radio/git/refs/heads/<分支>`。
+- **不能合併的情況**（PR 留著不合，Slack 用「⚠️ 已開 PR、未合併」那則）：
+  - 步驟 3 的 difflib 比對或步驟 6 的驗證沒過。
+  - `mergeable` 是 `false`（有衝突），或合併 API 回錯誤。
+  - PR 改到了 `public/outlines/` 以外的檔案。
+- 新特會（代號為自動判斷）和出處判讀疑點**照樣合併**，在 Slack 寫清楚讓使用者事後確認。
 
 ### 8. 發 Slack
 
@@ -126,8 +144,9 @@ curl -s -X POST https://slack.com/api/chat.postMessage \
 
 訊息內容：
 
-- 做完：`📖 第N週綱要已完成：<篇題>` ＋ PR 連結 ＋「請確認」的疑點（沒有就寫「無」）
+- 做完並合併：`📖 第N週綱要已上線：<篇題>` ＋ PR 連結 ＋「請確認」的疑點（沒有就寫「無」）
+- 開了 PR 但沒合併：`⚠️ 第N週綱要已開 PR、未合併：<原因一句話>` ＋ PR 連結
 - 沒有新內容：`本週晨興聖言還沒更新（網頁仍是第N週），這次沒有產出。`
-- 換了新特會而且做完：同「做完」，另外加一行 `🆕 新特會：<特會名稱>『<總題>』，代號 <特會代號>、首頁鍵 <首頁鍵>（自動判斷，請確認）`
+- 換了新特會而且做完：同「做完並合併」，另外加一行 `🆕 新特會：<特會名稱>『<總題>』，代號 <特會代號>、首頁鍵 <首頁鍵>（自動判斷，請確認）`
 - 無法判斷特會：`⚠️ 網頁上的特會對不上對照表：<h2 全文>，第N週，需要手動設定特會代號與音檔資料夾。`
 - 出錯：`❌ 第N週綱要失敗：<原因一句話>`
