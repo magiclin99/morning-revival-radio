@@ -73,7 +73,9 @@ python3 -I .claude/skills/outline-page/build.py build <週.md> <refs.txt> \
 
 輸出會列出綱要條數、天數、內嵌經文節數，以及有哪些連結卡片。**卡片清單要和使用者確認過的一致。**
 
-特會代號：`{西元年}-{季節}-{簡稱}`，例如 `2026-fall-itero`。同一個特會的各週放同一個資料夾。
+特會代號：`{西元年}-{特會}`，例如 `2026-fall-itero`、`2026-thanksgiving`。七個特會的代號和音檔資料夾對照表在 `.claude/skills/weekly-outline/SKILL.md` 步驟 2a，新特會照表命名。同一個特會的各週放同一個資料夾。
+
+`verses/` 的檔名一律補零到兩位數，詩篇也一樣（`詩_27_04.md`、`詩_118_01.md`），build.py 會自己處理。
 
 ### 4. 接到 radio 首頁
 
