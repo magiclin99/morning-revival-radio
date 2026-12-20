@@ -43,8 +43,13 @@ def cmd_build(md_path, refs_path, vdir, out_path):
     lines = open(md_path, encoding='utf-8').read().split('\n')
 
     def verse_file(book, ch, v):
-        w = 3 if book == '詩' else 2
-        return os.path.join(vdir, book, f'{book}_{ch:0{w}d}_{v:0{w}d}.md')
+        # verses/ 一律補零到兩位數（詩_27_04、詩_118_01、詩_119_176）；保留三位數寫法當備援
+        p = os.path.join(vdir, book, f'{book}_{ch:02d}_{v:02d}.md')
+        if not os.path.exists(p) and book == '詩':
+            alt = os.path.join(vdir, book, f'{book}_{ch:03d}_{v:03d}.md')
+            if os.path.exists(alt):
+                return alt
+        return p
 
     def chapter_len(book, ch):
         v = 1

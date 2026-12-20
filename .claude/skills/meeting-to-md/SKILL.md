@@ -32,7 +32,10 @@ curl -sL -A "Mozilla/5.0" "<URL>" -o <scratchpad>/web/page.html
 python3 -I - <scratchpad>/web/page.html <<'EOF'
 import sys, re, html
 h = open(sys.argv[1], encoding='utf-8').read()
-s = h.rfind('<h2', 0, h.find('訓練')); e = h.find('</div>', h.rfind('參讀'))
+# 正文從含『』的 <h2>（特會名稱『總題』）開始；特會不一定叫「訓練」，不要用關鍵字找
+s = next(m.start() for m in re.finditer(r'<h2\b.*?</h2>', h, re.S)
+         if '『' in html.unescape(re.sub('<[^>]+>', '', m.group(0))))
+e = h.find('</div>', h.rfind('參讀'))
 for m in re.finditer(r'<(h2|p|ol|ul|/ol|/ul)\b[^>]*>(.*?)(?=<(?:h2|p|ol|ul|/ol|/ul)\b|$)', h[s:e], re.S):
     tag, body = m.group(1), m.group(2)
     t = html.unescape(re.sub('<[^>]+>', '', body)).replace('​', '').replace('\xa0', ' ').strip()
@@ -45,7 +48,7 @@ EOF
 
 ### 3. 照下方格式寫 `.md`
 
-用 Write 一次寫出整份檔案。檔名用使用者指定的；沒指定就用 `{西元年}_{特會縮寫}.md`，例如國際長老及負責弟兄訓練是 `2026_ITERO.md`。不知道縮寫就問。
+用 Write 一次寫出整份檔案。檔名用使用者指定的；沒指定就用 `{西元年}_{特會縮寫}.md`，例如國際長老及負責弟兄訓練是 `2026_ITERO.md`。不知道縮寫就問。（無人看管的排程不能問，照 weekly-outline 對照表的特會代號命名，例如 `2026-thanksgiving_w1.md`。）
 
 ### 4. 驗證（必做）
 
