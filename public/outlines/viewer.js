@@ -2,6 +2,7 @@
 // 可以劃線的文字區塊都帶 data-b（固定 ID），劃線與筆記由 annotate.js 處理。
 import { initAnnotations } from './annotate.js';
 import { localStore } from './store.js';
+import { driveStore, syncBar } from './drive.js';
 
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const app = document.getElementById('app');
@@ -21,9 +22,12 @@ async function main() {
     return fail('綱要載入失敗，請稍後再試。');
   }
   const view = render(data);
+  const button = document.getElementById('notes');
+  const store = driveStore(localStore());
+  const bar = syncBar(store, button);
   const ann = await initAnnotations({
-    root: app, week, store: localStore(),
-    reveal: view.reveal, button: document.getElementById('notes'),
+    root: app, week, store, button,
+    reveal: view.reveal, panelTop: bar.el, onPanelOpen: bar.onOpen,
   });
   view.onNotesShown(ann.paint);
   // 內容是載入後才畫的，瀏覽器自己的錨點跳轉已經錯過了

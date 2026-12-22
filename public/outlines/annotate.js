@@ -4,7 +4,9 @@
 // 一筆註記是 { id, color, note, ranges:[{ b, s, e, t }], created, updated }：
 //   b 區塊 ID、s/e 在區塊文字裏的起訖位置、t 被劃的原文。
 // 位置對不上原文時（內容重新產生過）用原文重新找；找不到的列在清單裏標「原文已變更」。
-// 刪除只留下 { id, deleted, updated }，之後跨裝置同步才分得出「刪掉了」和「還沒同步到」。
+// 刪除只留下 { id, deleted, updated }，跨裝置同步才分得出「刪掉了」和「還沒同步到」。
+
+import { mergeItems } from './store.js';
 
 const COLORS = [['y', '黃'], ['g', '綠'], ['b', '藍'], ['p', '紅']];
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -21,7 +23,7 @@ const whereLabel = id => {
   return m ? `週${'一二三四五六'[m[1] - 1]} ${m[2] === 'read' ? '信息選讀' : '晨興餧養'}` : '';
 };
 
-export async function initAnnotations({ root, week, store, reveal, button }) {
+export async function initAnnotations({ root, week, store, reveal, button, panelTop, onPanelOpen }) {
   let items = await store.load(week);
   const lost = new Set();          // 找不到原文的 range（不存檔，每次載入重新判斷）
   const live = () => items.filter(a => !a.deleted);
@@ -138,7 +140,7 @@ export async function initAnnotations({ root, week, store, reveal, button }) {
     place(tool, rects[rects.length - 1]);
   };
   let down = false, selTimer = 0;
-  const scheduleTool = () => { clearTimeout(selTimer); selTimer = setTimeout(() => { if (!down) updateTool(); }, 200); };
+  const scheduleTool = () => { clearTimeout(selTimer); selTimer = setTimeout(() => { if (!down) { updateTool(); applyIncoming(); } }, 200); };
   document.addEventListener('selectionchange', scheduleTool);
   document.addEventListener('pointerdown', e => {
     if (tool.contains(e.target) || editor.contains(e.target)) return;
@@ -196,6 +198,7 @@ export async function initAnnotations({ root, week, store, reveal, button }) {
     editor.hidden = true;
     editing = null;
     paint(); save();
+    applyIncoming();
   }
   area.addEventListener('input', () => {
     const a = find(editing);
@@ -249,6 +252,7 @@ export async function initAnnotations({ root, week, store, reveal, button }) {
   </aside>`);
   document.body.append(scrim, panel);
   const list = panel.querySelector('.hl-list');
+  if (panelTop) list.before(panelTop);
 
   const renderList = () => {
     const order = new Map();
@@ -282,6 +286,7 @@ export async function initAnnotations({ root, week, store, reveal, button }) {
     panel.hidden = scrim.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     panel.querySelector('button').focus();
+    onPanelOpen?.();
   };
   function closePanel() {
     panel.hidden = scrim.hidden = true;
@@ -306,6 +311,20 @@ export async function initAnnotations({ root, week, store, reveal, button }) {
     m.classList.add('flash');
     m.addEventListener('animationend', () => m.classList.remove('flash'), { once: true });
   });
+
+  // ── 別台裝置同步過來的註記 ──
+  // 正在選字或寫筆記時重畫會打斷讀者，先放著，等選取取消、編輯框關掉再套用
+  let incoming = null;
+  function applyIncoming() {
+    if (!incoming || !editor.hidden || down || pending.length) return;
+    const before = new Map(items.map(a => [a.id, a]));
+    items = mergeItems(items, incoming);
+    incoming = null;
+    if (items.length === before.size && items.every(a => before.get(a.id) === a)) return;
+    reanchor(); paint();
+    if (!panel.hidden) renderList();
+  }
+  store.onItems?.(theirs => { incoming = theirs; applyIncoming(); });
 
   reanchor();
   paint();
