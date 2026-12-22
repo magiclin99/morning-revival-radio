@@ -1,10 +1,11 @@
-"""晨興聖言 .md → 綱要網頁。
+"""晨興聖言 .md → 綱要資料（JSON）。
 
 用法：
   python3 -I build.py list  <md>
       列出 .md 每一行綱要（含讀經行）的行號與經文出處原文，供人工判讀成 refs.txt。
-  python3 -I build.py build <md> <refs.txt> <verses_dir> <out.html>
-      依 refs.txt 從 verses_dir 取經文與註解，套 template/ 產出完整網頁。
+  python3 -I build.py build <md> <refs.txt> <verses_dir> <out.json>
+      依 refs.txt 從 verses_dir 取經文與註解，產出這一週的資料檔。
+      顯示由 public/outlines/viewer.html 負責，所有週次共用，這裏不產生 HTML。
 
 出處判讀（省略書名、「16節」等）由人做，寫進 refs.txt；本程式只照表取經文。
 """
@@ -13,7 +14,7 @@ import os
 import re
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+SCHEMA = 1
 LABEL = re.compile(r'^(\d+)\\\. |^([a-z])\. |^(\([一二三四五六七八九十]+\)) ')
 
 
@@ -35,6 +36,26 @@ def cmd_list(md_path):
         tail = re.findall(r'—([^—]*?)$', t)
         paren = re.findall(r'（([^（）]*\d[^（）]*)）', t)
         print(f'{i}\t{t[:14]}\t{tail[0] if tail else ""}\t{"；".join(paren)}')
+
+
+# ---------------------------------------------------------------- ids
+
+def assign_ids(doc):
+    """給每條綱要一個固定 ID：它在綱要裏的編號路徑，例如「貳/一/1/a」。
+
+    讀者的劃線是用這個 ID 定位的，所以 ID 只能跟著內容本身的編號走，
+    不能用「第幾條」這種重新產生就可能位移的順序。
+    """
+    seen = {}
+    path = []   # 不每天重設：大點跨天連續，週四可能從「三、」開始，仍屬於前一天的大點
+    for day in doc['outline']:
+        for it in day['items']:
+            del path[it['lv'] - 1:]
+            path.append(it['label'].rstrip('、.'))
+            base = '/'.join(path)
+            seen[base] = seen.get(base, 0) + 1
+            it['id'] = base if seen[base] == 1 else f'{base}~{seen[base]}'
+    return doc
 
 
 # ---------------------------------------------------------------- build
@@ -162,17 +183,11 @@ def cmd_build(md_path, refs_path, vdir, out_path):
         if k not in data:
             sys.exit(f'.md 缺少 {k}（總題／## 第X週／讀經）')
 
-    head = open(os.path.join(HERE, 'template', 'head.html'), encoding='utf-8').read()
-    app = open(os.path.join(HERE, 'template', 'app.js'), encoding='utf-8').read()
-    wk = re.match(r'^(第.週)', data['week'])
-    title = data['theme'].strip('『』') + (f' {wk.group(1)}' if wk else '')
-    payload = json.dumps({'doc': data, 'verses': verses}, ensure_ascii=False, separators=(',', ':'))
-    html = ('<!doctype html>\n<html lang="zh-Hant">\n<meta charset="utf-8">\n'
-            '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
-            + head.replace('{{TITLE}}', title)
-            + '<script>\nconst DATA = ' + payload + ';\n' + app + '</script>\n</html>\n')
+    assign_ids(data)
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, 'w', encoding='utf-8') as f:
-        f.write(html)
+        json.dump({'v': SCHEMA, 'doc': data, 'verses': verses}, f, ensure_ascii=False, separators=(',', ':'))
+        f.write('\n')
 
     links = [g for d in data['outline'] for it in d['items'] for g in it['refs'] if 'link' in g]
     links += [g for g in data['readingRefs'] if 'link' in g]
