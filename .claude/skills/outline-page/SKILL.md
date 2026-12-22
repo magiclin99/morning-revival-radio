@@ -22,7 +22,8 @@ public/outlines/
 ├── viewer.css                  # 樣式
 ├── viewer.js                   # 讀 JSON、渲染、導覽列、註解展開、連結卡片
 ├── annotate.js                 # 劃線與筆記
-├── store.js                    # 劃線的儲存層（現在存瀏覽器的 IndexedDB）
+├── store.js                    # 劃線的本機儲存（IndexedDB）與合併規則
+├── drive.js                    # 同步到讀者的 Google Drive（選用）
 ├── index.json                  # 音檔路徑 → 綱要網址
 └── <特會代號>/w<週>.json        # 每週資料：{ v, doc, verses }
 ```
@@ -164,7 +165,14 @@ EOF
   - 劃線存的是「區塊 ID＋起訖位置＋被劃的原文」。內容重新產生後位置對不上，會用原文重新找；找不到的在清單裏標「原文已變更」。所以已上線的一週盡量不要改字。
   - 同一節經文在頁面上出現幾次就是幾個區塊，劃線只落在讀者劃的那一處，不會同步到其他處。
   - 點劃線不會展開經文註解（在 capture 階段攔下）。
-  - 目前只存在瀏覽器的 IndexedDB，每週一筆；刪除會留下墓碑。之後要同步到 Google Drive，換掉 `store.js` 的實作就好。
+  - 先存在瀏覽器的 IndexedDB（`store.js`），每週一筆；刪除會留下墓碑。
+- **存到 Google Drive**（`drive.js`，選用）：
+  - 「筆記」面板最上面連接。存在讀者自己雲端硬碟的「晨興聖言筆記」資料夾，每週一個 JSON，用 `appProperties.outlineWeek` 認檔，改名或搬動都找得到。
+  - 逐筆比 `updated`，新的贏，刪除（墓碑）也算一筆。所以**改註記內容一定要更新 `updated`**，只是重新定位就不要更新。
+  - 檔案內容看不懂或 `v` 比較新就停止同步，不覆蓋。改檔案格式要加 `VERSION`。
+  - 權限只用 `drive.file`。純前端沒有 refresh token，約一小時過期，過期後「筆記」按鈕出現紅點，要讀者按「重新連接」。
+  - OAuth client 和 bible-reading-loop 共用（Google Cloud 專案 `bible-reading-loop`），該專案要啟用 Google Drive API。中斷連接不呼叫 `revoke`，那會連 bible-reading-loop 的授權一起撤銷。
+  - 登入視窗要在點擊的同一拍開（Safari），所以 Google 的登入程式在面板打開時就先載。
 - **深色模式**：所有顏色都是 `:root` 的變數，跟著 `prefers-color-scheme` 和 `data-theme` 切換。
 
 ## 已知的坑
