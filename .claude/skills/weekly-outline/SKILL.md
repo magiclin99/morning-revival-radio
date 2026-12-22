@@ -41,7 +41,7 @@ find / -maxdepth 4 -type d -name verses -path '*cloud-food*' 2>/dev/null | head 
 | 感恩節 | `<年>/6-Thanksgiving` | `<年>-thanksgiving` |
 | 冬季訓練 | `<年>/7-Winter-Training` | `<年>-winter-training` |
 
-首頁鍵是 `<音檔資料夾>/week<N>`，網頁是 `outlines/<特會代號>/w<N>.html`。
+首頁鍵是 `<音檔資料夾>/week<N>`，資料檔是 `public/outlines/<特會代號>/w<N>.json`，網址是 `outlines/viewer.html?w=<特會代號>/w<N>`。
 
 - **年份照 `<h2>` 寫的**，不要用今天的日期推。冬季訓練常在年底舉行、晨興聖言跨到隔年，資料夾仍跟著特會的年份。
 - 對不上表裏任何一列（名稱沒看過、同時對到兩列、看不出年份）就**不要猜**：發 Slack「⚠️ 無法判斷特會」那則訊息，結束，不開 PR。
@@ -55,13 +55,13 @@ find / -maxdepth 4 -type d -name verses -path '*cloud-food*' 2>/dev/null | head 
 | 有一個開著的 PR，分支是 `claude/outline-<特會代號>-w<N>`，或標題含「week N outline」且是同一個特會 | 已經做過、等合併。同上，結束。 |
 | 其他情況（同特會的新一週，或新特會） | 往下做。 |
 
-同一個特會的頁面如果已經存在，順便確認它的 `<title>` 含有這次網頁的總題；不含的話代表查表的結果跟舊頁面衝突，發「❌ 失敗」訊息說明，不要覆蓋。
+同一個特會的資料檔如果已經存在，順便確認它的 `doc.theme` 就是這次網頁的總題；不是的話代表查表的結果跟舊資料衝突，發「❌ 失敗」訊息說明，不要覆蓋。
 
 ### 3. 產生 .md
 
 照 `/meeting-to-md` 做，含逐字比對。Haiku 子代理核對可以省略，但 difflib 比對一定要做，差異只能是允許的改動。
 
-### 4. 產生網頁
+### 4. 產生資料檔
 
 照 `/outline-page` 步驟 1～3 做，**預設決定**：
 
@@ -71,27 +71,28 @@ find / -maxdepth 4 -type d -name verses -path '*cloud-food*' 2>/dev/null | head 
 
 ### 5. 接到首頁
 
-在 `public/outlines/index.json` 加一筆，鍵和值用步驟 2a 查到的：例如感恩節特會第一週是 `"2026/6-Thanksgiving/week1": "outlines/2026-thanksgiving/w1.html"`。同一特會的其他週已經在表裏的話，格式要跟它們一致。
+在 `public/outlines/index.json` 加一筆，鍵和值用步驟 2a 查到的：例如感恩節特會第一週是 `"2026/6-Thanksgiving/week1": "outlines/viewer.html?w=2026-thanksgiving/w1"`。同一特會的其他週已經在表裏的話，格式要跟它們一致。
 
 雲端不一定連得到音檔目錄的主機，**不要**為了查資料夾去下載 plist。
 
 ### 6. 驗證（不用瀏覽器）
 
-錨點是 app.js 執行時才產生的，所以檢查頁面內嵌的 `DATA`：
-
 ```bash
-python3 -I - <html> <N> <<'EOF'
-import sys, json, re
-h = open(sys.argv[1], encoding='utf-8').read()
-d = json.loads(re.search(r'const DATA = (\{.*?\});\n', h, re.S).group(1))
+python3 -I - public/outlines/<特會代號>/w<N>.json <<'EOF'
+import sys, json
+d = json.load(open(sys.argv[1], encoding='utf-8'))
 doc = d['doc']
-assert len(doc['outline']) == 6 and len(doc['days']) == 6, (len(doc['outline']), len(doc['days']))
+assert len(doc['outline']) in (5, 6) and len(doc['days']) == 6, (len(doc['outline']), len(doc['days']))
 assert doc['week'].startswith('第'), doc['week']
 assert d['verses'], 'no verses'
-print('ok', doc['week'], len(d['verses']), 'verses')
+ids = [it['id'] for day in doc['outline'] for it in day['items']]
+assert not any('~' in i for i in ids), '綱要編號重複，.md 的層級可能有錯'
+print('ok', doc['week'], len(ids), 'items', len(d['verses']), 'verses')
 EOF
 python3 -c "import json; json.load(open('public/outlines/index.json'))"
 ```
+
+綱要有時把兩天合併（「週一、週二」），所以 `outline` 是 5 或 6 組；`days` 一定是 6 天。
 
 build.py 的輸出（綱要條數、天數、卡片清單）要記下來放進 PR。
 
@@ -101,7 +102,7 @@ build.py 的輸出（綱要條數、天數、卡片清單）要記下來放進 P
 - 只 commit `public/outlines/` 底下的檔案。
 - 標題：`Add week N outline page for <特會簡稱>`
 - 描述：
-  - 新增的網頁路徑與篇題
+  - 新增的資料檔路徑、網址與篇題
   - build 統計、連結卡片清單
   - 新特會的話：「新特會，代號為自動判斷（請確認）」一段（見步驟 2a）
   - 「請確認」：所有出處判讀疑點、原文錯字

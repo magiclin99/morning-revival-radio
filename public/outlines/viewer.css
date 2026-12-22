@@ -1,8 +1,3 @@
-<title>{{TITLE}}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;600;700&display=swap">
-<style>
 /* Layout: one reading column; sticky bar with jump links; scripture sits under its outline point, notes unfold under the verse. */
 :root {
   --bg:      #f3f4f0;   /* paper with a faint green-grey cast */
@@ -176,15 +171,115 @@ footer { padding-block: 48px 64px; color: var(--soft); font-size: 13px; }
 @media (prefers-reduced-motion: reduce) {
   .flash { animation: none; } .more .chev { transition: none; } html { scroll-behavior: auto; }
 }
-</style>
 
-<div id="bar">
-  <div class="wrap">
-    <a id="back" class="back" href="../../">‹ 收聽</a>
-    <nav id="nav" aria-label="跳到"></nav>
-    <button id="tog" class="toggle" aria-pressed="true" title="顯示或隱藏綱要下的經文">經文</button>
-  </div>
-</div>
+/* ── 載入中／錯誤 ── */
+.state { padding-block: 64px; color: var(--soft); text-align: center; }
 
-<main class="wrap" id="app"></main>
-<footer class="wrap">綱要與晨興聖言取自淡水會所「晨興聖言」網頁；經文與註解取自聖經恢復本。點有虛線的經文可展開註解。</footer>
+/* ── 劃線與筆記（annotate.js）── */
+:root {
+  --hl-y: #f5e6a8; --hl-g: #cde6c4; --hl-b: #c7dcf0; --hl-p: #f3cfd4;
+  --pop: #fbfbf8; --shadow: 0 6px 24px rgba(20, 24, 28, .18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --hl-y: rgba(214, 180, 90, .42); --hl-g: rgba(120, 180, 120, .38);
+    --hl-b: rgba(110, 160, 220, .40); --hl-p: rgba(220, 120, 140, .38);
+    --pop: #20252c; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  }
+}
+:root[data-theme="dark"] {
+  --hl-y: rgba(214, 180, 90, .42); --hl-g: rgba(120, 180, 120, .38);
+  --hl-b: rgba(110, 160, 220, .40); --hl-p: rgba(220, 120, 140, .38);
+  --pop: #20252c; --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+}
+mark.hl { color: inherit; border-radius: 2px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.hl-y { background: var(--hl-y); } .hl-g { background: var(--hl-g); }
+.hl-b { background: var(--hl-b); } .hl-p { background: var(--hl-p); }
+mark.hl.noted { box-shadow: inset 0 -2px 0 var(--accent); }
+mark.hl.hl-end::after {
+  content: "✎"; font: 700 .7em/1 var(--sans); color: var(--accent);
+  vertical-align: super; margin-left: 1px;
+}
+mark.hl.flash { animation: hlflash 1.6s ease-out; }
+@keyframes hlflash { 0%, 40% { outline: 2px solid var(--accent); outline-offset: 2px; } 100% { outline: 2px solid transparent; outline-offset: 2px; } }
+
+.hl-tool, .hl-edit {
+  position: absolute; z-index: 20; background: var(--pop); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
+  font-family: var(--sans);
+}
+.hl-tool[hidden], .hl-edit[hidden], .hl-panel[hidden], .hl-scrim[hidden] { display: none; }
+.hl-tool { display: flex; align-items: center; gap: 2px; padding: 4px; }
+.hl-sw {
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent;
+  cursor: pointer; display: grid; place-items: center;
+}
+.hl-sw::before {
+  content: ""; width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--c);
+}
+.hl-sw:hover { background: var(--surface); }
+.hl-sw[aria-pressed="true"]::before { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hl-sw[data-c="y"] { --c: var(--hl-y); } .hl-sw[data-c="g"] { --c: var(--hl-g); }
+.hl-sw[data-c="b"] { --c: var(--hl-b); } .hl-sw[data-c="p"] { --c: var(--hl-p); }
+.hl-btn {
+  font: 500 14px/1 var(--sans); color: var(--ink); background: transparent; cursor: pointer;
+  border: 0; border-radius: 8px; padding: 0 12px; height: 36px; white-space: nowrap;
+}
+.hl-btn:hover { background: var(--surface); }
+.hl-btn.danger { color: #b3402f; }
+.hl-btn.primary { color: var(--accent); font-weight: 700; }
+.hl-tool .hl-btn { border-left: 1px solid var(--line); border-radius: 0 8px 8px 0; margin-left: 2px; }
+
+.hl-edit { width: min(320px, calc(100vw - 16px)); padding: 8px; }
+.hl-edit .row { display: flex; align-items: center; gap: 2px; }
+.hl-edit .row .sp { flex: 1; }
+.hl-edit textarea {
+  display: block; width: 100%; min-height: 84px; margin: 6px 0; padding: 8px 10px; resize: vertical;
+  font: 400 15px/1.6 var(--sans); color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px;
+}
+.hl-edit textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+
+.notes-btn { display: inline-flex; align-items: center; gap: 6px; }
+.notes-btn .n {
+  min-width: 18px; padding: 2px 5px; border-radius: 9px; background: var(--surface);
+  font: 700 11px/1.3 var(--sans); color: var(--soft); font-variant-numeric: tabular-nums;
+}
+.notes-btn .n:empty { display: none; }
+
+.hl-scrim { position: fixed; inset: 0; z-index: 29; background: rgba(20, 24, 28, .35); }
+.hl-panel {
+  position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(380px, 100vw);
+  display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--line);
+  box-shadow: var(--shadow); font-family: var(--sans);
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.hl-panel header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line);
+}
+.hl-panel h2 { margin: 0; font: 700 16px/1.4 var(--serif); }
+.hl-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px; margin: 0; list-style: none; }
+.hl-empty { padding: 32px 16px; color: var(--soft); font-size: 14px; text-align: center; }
+.hl-item {
+  display: block; width: 100%; text-align: left; cursor: pointer; color: var(--ink);
+  background: transparent; border: 0; border-left: 4px solid var(--c); border-radius: 0 8px 8px 0;
+  padding: 8px 10px 9px 12px; margin: 0 0 8px; font: inherit;
+}
+.hl-item:hover { background: var(--surface); }
+.hl-item[data-c="y"] { --c: var(--hl-y); } .hl-item[data-c="g"] { --c: var(--hl-g); }
+.hl-item[data-c="b"] { --c: var(--hl-b); } .hl-item[data-c="p"] { --c: var(--hl-p); }
+.hl-where { display: block; font: 700 12px/1.6 var(--sans); letter-spacing: .06em; color: var(--accent); }
+.hl-quote {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  font: 400 14.5px/1.7 var(--serif);
+}
+.hl-note { display: block; margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--soft); white-space: pre-wrap; }
+.hl-item.orphan { cursor: default; opacity: .75; }
+.hl-item.orphan .hl-where { color: #b3402f; }
+@media (max-width: 480px) {
+  #bar .wrap { gap: 6px; }
+  #bar .toggle { padding: 7px 9px; }
+  .back { padding-right: 8px; }
+}

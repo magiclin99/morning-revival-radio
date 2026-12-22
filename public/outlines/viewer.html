@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>晨興聖言綱要</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="viewer.css">
+
+<!-- 所有週次共用這一頁：?w=<特會代號>/w<N> 決定讀哪一份 JSON（由 outline-page skill 的 build.py 產生）。 -->
+<div id="bar">
+  <div class="wrap">
+    <a id="back" class="back" href="../">‹ 收聽</a>
+    <nav id="nav" aria-label="跳到"></nav>
+    <button id="tog" class="toggle" aria-pressed="true" title="顯示或隱藏綱要下的經文">經文</button>
+    <button id="notes" class="toggle notes-btn" aria-expanded="false" title="這一週的劃線與筆記">筆記<span class="n"></span></button>
+  </div>
+</div>
+
+<main class="wrap" id="app"><p class="state">載入中…</p></main>
+<footer class="wrap">綱要與晨興聖言取自淡水會所「晨興聖言」網頁；經文與註解取自聖經恢復本。點有虛線的經文可展開註解；選取文字可以劃線、寫筆記（存在這台裝置的瀏覽器裏）。</footer>
+<script type="module" src="viewer.js"></script>
+</html>

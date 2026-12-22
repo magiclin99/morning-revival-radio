@@ -1,22 +1,33 @@
 ---
 name: outline-page
-description: 把 /meeting-to-md 產出的晨興聖言 .md 做成好讀的綱要網頁（綱要附完整經文、點經文展開恢復本註解、每日晨興聖言），放進 radio 的 public/outlines/，並接上首頁週選單旁的「綱要」按鈕。使用者要把某一週的 .md 做成網頁、上架綱要、讓 radio 首頁連到綱要時使用。
+description: 把 /meeting-to-md 產出的晨興聖言 .md 做成好讀的綱要網頁（綱要附完整經文、點經文展開恢復本註解、每日晨興聖言、讀者可劃線寫筆記），放進 radio 的 public/outlines/，並接上首頁週選單旁的「綱要」按鈕。使用者要把某一週的 .md 做成網頁、上架綱要、讓 radio 首頁連到綱要時使用。
 ---
 
 # 晨興聖言 .md → 綱要網頁，並接到 radio 首頁
 
 輸入：`/meeting-to-md` 產出的某一週 `.md`。
-輸出：`public/outlines/<特會代號>/w<週>.html`，以及 `public/outlines/index.json` 裡的一筆對照。
+輸出：`public/outlines/<特會代號>/w<週>.json`（這一週的資料），以及 `public/outlines/index.json` 裡的一筆對照。
+
+**每週只產生資料，不產生 HTML。** 所有週次共用同一個檢視頁 `viewer.html?w=<特會代號>/w<週>`，改樣式或修顯示問題只動檢視頁，已上線的每一週立刻跟著變。
 
 ```
 .claude/skills/outline-page/
 ├── SKILL.md
-├── build.py                    # list：列出處；build：產網頁
+├── build.py                    # list：列出處；build：產這一週的 JSON
 └── template/
-    ├── head.html               # 樣式＋頁面骨架（{{TITLE}} 由 build 代入）
-    ├── app.js                  # 渲染、導覽列、註解展開、連結卡片
     └── refs.example.txt        # 2026 秋季訓練第一週的出處判讀，當範例
+
+public/outlines/
+├── viewer.html                 # 頁面骨架
+├── viewer.css                  # 樣式
+├── viewer.js                   # 讀 JSON、渲染、導覽列、註解展開、連結卡片
+├── annotate.js                 # 劃線與筆記
+├── store.js                    # 劃線的儲存層（現在存瀏覽器的 IndexedDB）
+├── index.json                  # 音檔路徑 → 綱要網址
+└── <特會代號>/w<週>.json        # 每週資料：{ v, doc, verses }
 ```
+
+`<特會代號>/w<週>.html` 是重構前的舊網址，現在只是轉到檢視頁的小檔案；新的一週不用產生。
 
 ---
 
@@ -62,13 +73,13 @@ python3 -I .claude/skills/outline-page/build.py list <週.md>
 
 **大範圍要先問使用者：** 只要判讀出跨章或整章的範圍（例如創二八1～三五12 共 250 節、創三九～四九），就先停下來，列出來問使用者要怎麼處理。使用者過去的選擇是改成「連結卡片」：不列經文，點了在新分頁開 bible-reading-loop，從起始節讀起。`build.py` 遇到跨章或整章會自動做成卡片，同一章內的範圍則全部列出。
 
-### 3. 產生網頁
+### 3. 產生資料
 
 經文與註解來自 cloud-food repo 的 `verses/`（恢復本，一節一檔）：
 
 ```bash
 python3 -I .claude/skills/outline-page/build.py build <週.md> <refs.txt> \
-  ../cloud-food/verses public/outlines/<特會代號>/w<週>.html
+  ../cloud-food/verses public/outlines/<特會代號>/w<週>.json
 ```
 
 輸出會列出綱要條數、天數、內嵌經文節數，以及有哪些連結卡片。**卡片清單要和使用者確認過的一致。**
@@ -81,11 +92,11 @@ python3 -I .claude/skills/outline-page/build.py build <週.md> <refs.txt> \
 
 首頁 `src/components/HelloWorld.vue` 會讀 `public/outlines/index.json`。只要選到的那一週有對照，週選單右邊就會出現「綱要」按鈕，在同一個分頁開網頁；沒有對照就不顯示。**加新的一週只要改 `index.json`，不用動 Vue 程式。**
 
-對照的鍵是**音檔路徑**，不是週標題：
+對照的鍵是**音檔路徑**，不是週標題；值是檢視頁加上這一週的代號：
 
 ```json
 {
-  "2026/5-Fall-Elders/week1": "outlines/2026-fall-itero/w1.html"
+  "2026/5-Fall-Elders/week1": "outlines/viewer.html?w=2026-fall-itero/w1"
 }
 ```
 
@@ -100,7 +111,7 @@ python3 -I .claude/skills/outline-page/build.py build <週.md> <refs.txt> \
    ```bash
    cd db && T=$(mktemp) && curl -fsSL -m 280 "<PLIST_URL>" -o $T && head -3 $T | grep -q plist && mv $T data.xml && node main.js
    ```
-2. **跑起來看**：執行 `yarn dev --port 3123 --strictPort`，選到那一週，確認「綱要」出現、連得到網頁，網頁的「‹ 收聽」能退回原本選的週；換到沒有網頁的週，確認按鈕消失。網頁本身可以直接開 `http://localhost:3123/outlines/<代號>/w<N>.html`。
+2. **跑起來看**：執行 `yarn dev --port 3123 --strictPort`，選到那一週，確認「綱要」出現、連得到網頁，網頁的「‹ 收聽」能退回原本選的週；換到沒有網頁的週，確認按鈕消失。網頁本身可以直接開 `http://localhost:3123/outlines/viewer.html?w=<代號>/w<N>`。檢視頁用 `fetch` 讀 JSON，一定要經過 server，不能用 `file://` 直接開檔。
 3. **自動化檢查（選用）**：用無頭 Chrome 時，可以在 `public/` 暫時放一頁先寫好 localStorage 的 `selectedYear`、`selectedMessage`、`selectedWeek`，再 `location.replace('/')`，就能直接看到那一週。測完一定要刪。無頭 Chrome 的視窗最小是 500px，比這更窄的截圖會被裁切，那不是頁面的問題。
 4. **收尾**：用 `git checkout -- db/data.xml src/components/db.json` 還原目錄，這兩個檔案不能 commit。關掉 dev server。
 
@@ -128,11 +139,11 @@ EOF
 
 ---
 
-## 網頁設計（template/ 已實作，修改時要保留）
+## 網頁設計（public/outlines/viewer.* 已實作，修改時要保留）
 
 - **結構**：
   - 頂部固定列：最左邊是「‹ 收聽」返回 radio 首頁，接著是「綱要」和週一到週六的跳轉連結，右邊是「經文」顯示／隱藏開關。
-  - 「‹ 收聽」的 href 是相對路徑 `../../`，線上和本機都通。從 radio 點進來的，改用 `history.back()` 退回，首頁會用 localStorage 記住選到的年、特會、週，回去還停在原處。所以 radio 的「綱要」按鈕要在**同一個分頁**開，用新分頁開會讓返回變成再開一個 radio。
+  - 「‹ 收聽」的 href 是相對路徑 `../`，線上和本機都通。從 radio 點進來的，改用 `history.back()` 退回，首頁會用 localStorage 記住選到的年、特會、週，回去還停在原處。所以 radio 的「綱要」按鈕要在**同一個分頁**開，用新分頁開會讓返回變成再開一個 radio。
   - 開頭：特會、總題、第 N 週篇題、讀經，讀經下面列出經文全文。
   - 綱要：分週一到週六，依 壹 → 一 → 1 → a → (一) 縮排，每條綱要底下附它引用的經文。
   - 晨興聖言：每天有晨興餧養（經節加信息）、信息選讀、參讀。
@@ -147,11 +158,19 @@ EOF
   - 跨章或整章的出處做成有細框和「讀經網頁 ↗」的卡片，看得出和原地展開的經節不同。
   - 副標寫「共 N 節・跨 M 章」或「整章 N 節」，加上從哪一節讀起。
   - 連結格式是 `https://magiclin99.github.io/bible-reading-loop/#ref=` 加上 `encodeURIComponent('創28:1')`。bible-reading-loop 只能定位到起始節，會開成「查考」分頁，不會覆蓋使用者在那邊的閱讀進度。
+- **劃線與筆記**（`annotate.js`）：
+  - 選取文字後，選取範圍下方出現四個顏色和「筆記」；點已有的劃線可以改顏色、寫筆記、刪除。頂部「筆記」按鈕列出這一週全部的劃線，點了跳過去。
+  - 可以劃線的文字都包在帶 `data-b` 的元素裏。ID 的規則：綱要 `o:<編號路徑>`（`build.py` 的 `assign_ids` 產生，例如 `o:貳/一/1`）、經文 `v:羅8:28@<所在位置>`（位置是所屬綱要的編號路徑，篇題下的讀經是 `讀經`）、註解 `n:羅8:28@<所在位置>#<註號>/<段>`、每日內容 `d<天>/fv|feed|read/<第幾段>`、篇題 `h:theme`／`h:week`。**ID 是讀者劃線的定位依據，改了規則舊的劃線就對不上。**
+  - 劃線存的是「區塊 ID＋起訖位置＋被劃的原文」。內容重新產生後位置對不上，會用原文重新找；找不到的在清單裏標「原文已變更」。所以已上線的一週盡量不要改字。
+  - 同一節經文在頁面上出現幾次就是幾個區塊，劃線只落在讀者劃的那一處，不會同步到其他處。
+  - 點劃線不會展開經文註解（在 capture 階段攔下）。
+  - 目前只存在瀏覽器的 IndexedDB，每週一筆；刪除會留下墓碑。之後要同步到 Google Drive，換掉 `store.js` 的實作就好。
 - **深色模式**：所有顏色都是 `:root` 的變數，跟著 `prefers-color-scheme` 和 `data-theme` 切換。
 
 ## 已知的坑
 
 - **導覽列不能用 `scrollIntoView`**：要把目前區段的連結捲進導覽列時，sticky 元素上的 `scrollIntoView` 會連整頁一起捲回頂端，使用者捲到「綱要」就會一直被彈回去。只能改導覽列自己的 `scrollLeft`，而且只在區段改變時才改。
+- **`data-b` 區塊裏不能放別的標籤**：劃線是把整個區塊的文字重畫成「文字＋`<mark>`」，區塊裏如果有其他元素會被清掉，位置也會算錯。要加裝飾就放在區塊外面。
 - **連結卡片和經文要分清楚**：一般經節點了是原地展開，卡片是離開這頁。兩者的外觀要不同，卡片要有 ↗。
 - **「點此展開」不夠**：大範圍收合起來，展開後還是好幾百節，使用者不要。所以才改成連結卡片，而且要先問。
 - **claude.ai 的 artifact 連結是私人的**：要給 radio 用，一定要放進 `public/outlines/` 跟著 GitHub Pages 部署，不能連到 claude.ai。
